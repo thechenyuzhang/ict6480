@@ -1,5 +1,5 @@
+import argparse
 from pathlib import Path
-import re
 
 from docx import Document
 from docx.enum.section import WD_SECTION
@@ -86,7 +86,7 @@ def add_page_number(paragraph):
     run._r.append(fldChar2)
 
 
-def generate_docx(blocks):
+def generate_docx(blocks, output=DOCX_OUT):
     doc = Document()
     section = doc.sections[0]
     section.page_width = Inches(8.5)
@@ -149,7 +149,7 @@ def generate_docx(blocks):
     footer.add_run('ITC6480 / AWS Cloud Architecting - ')
     add_page_number(footer)
 
-    doc.save(DOCX_OUT)
+    doc.save(output)
 
 
 def xml_escape(text: str) -> str:
@@ -160,9 +160,9 @@ def xml_escape(text: str) -> str:
     )
 
 
-def generate_pdf(blocks):
+def generate_pdf(blocks, output=PDF_OUT):
     doc = SimpleDocTemplate(
-        str(PDF_OUT),
+        str(output),
         pagesize=LETTER,
         leftMargin=0.8 * inch,
         rightMargin=0.8 * inch,
@@ -289,12 +289,22 @@ def generate_pdf(blocks):
 
 
 def main():
-    text = SOURCE.read_text()
-    blocks = parse_blocks(text)
-    generate_docx(blocks)
-    generate_pdf(blocks)
-    print(DOCX_OUT)
-    print(PDF_OUT)
+    parser = argparse.ArgumentParser(description="Render the ITC6480 course outline.")
+    parser.add_argument(
+        "--output-dir", type=Path, default=SOURCE.parent,
+        help="Destination for both documents (defaults to the tracked output/doc directory).",
+    )
+    args = parser.parse_args()
+    blocks = parse_blocks(SOURCE.read_text(encoding="utf-8"))
+    if not blocks:
+        parser.error("The course outline has no content.")
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    docx = args.output_dir / DOCX_OUT.name
+    pdf = args.output_dir / PDF_OUT.name
+    generate_docx(blocks, docx)
+    generate_pdf(blocks, pdf)
+    print(docx)
+    print(pdf)
 
 
 if __name__ == '__main__':
